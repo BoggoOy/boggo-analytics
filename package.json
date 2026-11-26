@@ -1,0 +1,68 @@
+{
+  "name": "@boggo/analytics",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kävijämäärät Boggo Cloudin sivustolle ilman evästeitä / Cookieless analytics for sites on Boggo Cloud",
+  "license": "MIT",
+  "author": "Boggo Oy",
+  "homepage": "https://cloud.boggo.fi",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BoggoOy/boggo-analytics.git"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./react": {
+      "types": "./lib/react.d.ts",
+      "default": "./lib/react.js"
+    },
+    "./next": {
+      "types": "./lib/next.d.ts",
+      "default": "./lib/next.js"
+    },
+    "./script.js": "./dist/script.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "src",
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && node --test \"test/*.test.mjs\""
+  },
+  "peerDependencies": {
+    "next": ">=13.4",
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "next": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "keywords": [
+    "boggo",
+    "boggo-cloud",
+    "analytics",
+    "privacy",
+    "cookieless"
+  ]
+}
