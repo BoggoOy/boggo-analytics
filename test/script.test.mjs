@@ -4,10 +4,11 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 import { gzipSync } from "node:zlib";
-import { build, LIMIT_BYTES } from "../scripts/build.mjs";
+import { compile, LIMIT_BYTES } from "../scripts/build.mjs";
 import { browser } from "./browser.mjs";
 
-const { script, sha256, version } = build();
+// compile() ei kirjoita mitään: vertailu commitoituun dist/script.js:ään on aito (vanhentunut dist kaataa testin).
+const { script, sha256, version } = compile();
 
 /** Ajaa käännetyn skriptin kuten selain: globaalit ovat window-olion kentät. */
 function run(opts) {
@@ -16,11 +17,15 @@ function run(opts) {
   return b;
 }
 
-test("koko alle 1,5 kt sellaisenaan ja pakattuna, tarkistussumma vastaa tiedostoa", () => {
+test("koko alle 1,5 kt sellaisenaan ja pakattuna", () => {
   assert.ok(Buffer.byteLength(script) < LIMIT_BYTES, `${Buffer.byteLength(script)} t`);
   assert.ok(gzipSync(script).length < LIMIT_BYTES);
-  assert.equal(readFileSync(new URL("../dist/script.js", import.meta.url), "utf8"), script);
-  assert.equal(readFileSync(new URL("../dist/script.js.sha256", import.meta.url), "utf8"), `${sha256}  script.js\n`);
+});
+
+test("commitoitu dist/script.js ja tarkistussumma vastaavat lähdettä (testi ei käännä itse)", () => {
+  const hint = "dist/ on vanhentunut: aja npm run build ja commitoi dist/";
+  assert.equal(readFileSync(new URL("../dist/script.js", import.meta.url), "utf8"), script, hint);
+  assert.equal(readFileSync(new URL("../dist/script.js.sha256", import.meta.url), "utf8"), `${sha256}  script.js\n`, hint);
 });
 
 test("ei evästeitä, tallennusta, evalia eikä sivun sisältöä", () => {
@@ -118,4 +123,46 @@ test("verkkovirhe ei kaada sivua", () => {
     throw new Error("offline");
   };
   assert.doesNotThrow(() => vm.runInNewContext(script, b.w));
+});
+
+test("tietosuoja: kyselyosa ja ankkuri poistetaan aina myös annetusta polusta ja kentästä d", () => {
+  const b = browser({ dataset: { auto: "0" } });
+  vm.runInNewContext(script, b.w);
+  b.w.bi("pageview", { p: "/tilaus?email=a@b.fi#kuitti", d: "/tilaus?token=x#y" });
+  b.w.bi("pageview", { p: "/haku#tulokset", d: "/haku?q=salainen" });
+  assert.deepEqual(b.sent.map((s) => s.body), [
+    { p: "/tilaus", d: "/tilaus", v: version },
+    { p: "/haku", d: "/haku", v: version },
+  ]);
+  assert.ok(!JSON.stringify(b.sent).match(/a@b\.fi|token|salainen|kuitti|tulokset/));
+});
+
+test("tietosuoja: pelkkä kyselyosa polkuna lähettää nykyisen polun", () => {
+  const b = browser({ url: "https://kauppa.boggo.app/tuotteet", dataset: { auto: "0" } });
+  vm.runInNewContext(script, b.w);
+  b.w.bi("pageview", { p: "?email=a@b.fi" });
+  assert.deepEqual(b.sent.map((s) => s.body.p), ["/tuotteet"]);
+});
+
+test("www-alkuinen sama sivusto ei ole ulkoinen viittaaja, kumpaankin suuntaan", () => {
+  assert.equal(run({ url: "https://boggo.fi/", referrer: "https://www.boggo.fi/edellinen" }).sent[0].body.r, undefined);
+  assert.equal(run({ url: "https://www.boggo.fi/", referrer: "https://boggo.fi/edellinen" }).sent[0].body.r, undefined);
+  assert.equal(run({ url: "https://www.boggo.fi/", referrer: "https://www.boggo.fi/" }).sent[0].body.r, undefined);
+  assert.equal(run({ url: "https://boggo.fi/", referrer: "https://blogi.boggo.fi/" }).sent[0].body.r, "blogi.boggo.fi");
+  assert.equal(run({ url: "https://boggo.fi/", referrer: "https://www.google.com/" }).sent[0].body.r, "www.google.com");
+});
+
+test("data-auto luetaan joka sivunvaihdossa: myöhemmin asetettu 0 lopettaa oman seurannan", () => {
+  const b = run();
+  b.navigate("/eka");
+  b.tag.dataset.auto = "0";
+  b.navigate("/toka");
+  b.back("/eka");
+  assert.deepEqual(b.sent.map((s) => s.body.p), ["/", "/eka"]);
+});
+
+test("sama polku peräkkäin lähetetään kerran, vaikka reitin malli tulisi vasta toisella kerralla", () => {
+  const b = run({ url: "https://kauppa.boggo.app/blog/hei" });
+  b.w.bi("pageview", { p: "/blog/hei", d: "/blog/:slug" });
+  assert.deepEqual(b.sent.map((s) => s.body), [{ p: "/blog/hei", v: version }]);
 });

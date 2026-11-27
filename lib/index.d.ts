@@ -1,10 +1,10 @@
 /** Tapahtuma, jonka skripti lähettää (POST /_boggo/insights/view, text/plain JSON). Tyhjät kentät jätetään pois. */
 export interface AnalyticsEvent {
-  /** Polku ilman kyselyosaa ja ankkuria, enintään 200 merkkiä. */
+  /** Polku ilman kyselyosaa ja ankkuria (poistetaan aina, myös annetusta polusta), enintään 200 merkkiä. */
   p: string;
   /** Reitin malli kaksoispistemuodossa, esim. /blog/:slug tai /docs/:osat* (vain kehyksen antamana). */
   d?: string;
-  /** Viittaajan isäntänimi (vain sivun ensimmäisessä latauksessa, ei omaa sivustoa). */
+  /** Viittaajan isäntänimi (vain sivun ensimmäisessä latauksessa, ei omaa sivustoa www-alun kanssa tai ilman). */
   r?: string;
   /** utm_source, utm_medium, utm_campaign (enintään 100 merkkiä). */
   us?: string;
@@ -20,10 +20,10 @@ export type BeforeSend = (event: AnalyticsEvent) => AnalyticsEvent | null;
 export type Mode = "auto" | "development" | "production";
 
 export interface InjectOptions {
-  /** auto (oletus): development, kun NODE_ENV on development. Kehityksessä tapahtumat vain konsoliin. */
+  /** auto (oletus): development, kun NODE_ENV on development. Kehityksessä tapahtumat vain konsoliin. production lähettää myös localhostissa. */
   mode?: Mode;
   beforeSend?: BeforeSend;
-  /** Sivunvaihdot pageview()llä eikä skriptin History API -seurannalla. */
+  /** Sivunvaihdot pageview()llä eikä skriptin History API -seurannalla (koskee myös sivulla jo olevaa skriptitagia). */
   disableAutoTrack?: boolean;
   /** Oletus /_boggo/insights/script.js. */
   scriptSrc?: string;

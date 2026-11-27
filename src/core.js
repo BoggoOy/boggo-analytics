@@ -4,33 +4,38 @@
  * - paketin kehitystila (lib/index.js), joka kirjoittaa konsoliin eikä lähetä mitään.
  *
  * Tietosuoja (portaalin docs/analytiikka-tagi-suunnitelma.md luku 3): ei evästeitä, ei localStoragea, ei sivun sisältöä eikä
- * sormenjälkitekniikoita. Kyselyosasta vain utm_source, utm_medium ja utm_campaign. Do Not Track ja Global Privacy Control estävät
- * lähetyksen kokonaan.
+ * sormenjälkitekniikoita. Polusta ja reitin mallista poistetaan aina kyselyosa ja ankkuri, myös kun ne on annettu pageview()lle.
+ * Kyselyosasta vain utm_source, utm_medium ja utm_campaign. Do Not Track ja Global Privacy Control estävät lähetyksen kokonaan.
+ *
+ * Asetukset c ovat skriptitagin dataset (data-mode, data-auto) ja luetaan joka sivunvaihdossa: kun <Analytics /> asettaa
+ * data-auto="0" jo sivulla olevaan tagiin, skriptin oma History API -seuranta lakkaa ja komponentti lähettää sivunvaihdot.
+ * Peräkkäinen sama polku lähetetään kerran, joten ensimmäinen sivu ei tuplaannu, vaikka skripti ehtisi lähettää sen ensin.
  *
  * Kirjoitustapa: käännös poistaa vain kommentit ja tyhjän, joten jokainen lause päättyy puolipisteeseen tai aaltosulkeeseen,
  * merkkijonot ovat lainausmerkeissä ilman kenoviivaa, eikä koodissa ole kahta kauttaviivaa peräkkäin. Nimet ovat lyhyitä, koska
  * skriptin pitää olla alle 1,5 kt myös pakkaamattomana:
- *   w window, d document, c asetukset { mode, auto, v }, l location, o sivuston isäntä, dev kehitystila, off Do Not Track tai GPC,
- *   b beforeSend, z viimeksi lähetetty (polku ja malli), f ensimmäinen lähetys (viittaaja vain silloin), Q komentojono window.biq,
- *   cut katkaisu, send lähetys, cmd komento, page sivunvaihto.
+ *   w window, d document, c asetukset { mode, auto }, v versio, l location, o sivuston isäntä, dev kehitystila, off Do Not Track
+ *   tai GPC, b beforeSend, z viimeksi lähetetty polku, f ensimmäinen lähetys (viittaaja vain silloin), cut katkaisu, P polku tai
+ *   malli ilman kyselyosaa ja ankkuria, W isäntä ilman www-alkua, send lähetys, cmd komento, page sivunvaihto.
  */
-export function start(w, d, c) {
+export function start(w, d, c, v) {
   if (w.__boggoBI) return;
   w.__boggoBI = 1;
-  var n = w.navigator, l = w.location, o = l.hostname, b, z, f = 1, Q = w.biq || [], i;
+  var n = w.navigator, l = w.location, W = (h) => h.replace(/^www\./, ""), o = W(l.hostname), b, z, f = 1;
   var dev = c.mode == "development" || (c.mode != "production" && /^(localhost|127\.0\.0\.1|\[::1\])$|\.localhost$/.test(o));
   var off = n.globalPrivacyControl === true || n.doNotTrack == "1" || w.doNotTrack == "1";
   var cut = (x, m) => (x ? String(x).slice(0, m) : "");
+  var P = (x) => cut(x, 200).split(/[?#]/)[0];
   var send = (a) => {
-    var p = cut(a.p || l.pathname, 200), t = cut(a.d, 200), e = { p: p, v: c.v }, q = new URLSearchParams(l.search), k, x;
-    if (p + " " + t == z) return;
-    z = p + " " + t;
+    var p = P(a.p) || P(l.pathname), t = P(a.d), e = { p, v }, q = new URLSearchParams(l.search), k, x;
+    if (p == z) return;
+    z = p;
     if (t) e.d = t;
     if (f) {
       f = 0;
       try {
         x = new URL(d.referrer).hostname;
-        if (x && x != o) e.r = x;
+        if (x && W(x) != o) e.r = x;
       } catch (_) {}
     }
     for (k = 0; k < 3; k++) {
@@ -57,9 +62,9 @@ export function start(w, d, c) {
     if (a[0] == "pageview") send(a[1] || {});
   };
   w.bi = (...a) => cmd(a);
-  for (i = 0; i < Q.length; i++) cmd(Q[i]);
-  if (c.auto) {
-    var h = w.history, page = () => send({});
+  (w.biq || []).forEach(cmd);
+  if (c.auto != "0") {
+    var h = w.history, page = () => c.auto != "0" && send({});
     ["pushState", "replaceState"].forEach((k) => {
       var g = h[k];
       h[k] = function () {

@@ -29,6 +29,13 @@ tai ilman pakettia:
 <script defer src="/_boggo/insights/script.js"></script>
 ```
 
+Käytä yhtä tapaa: älä lisää sekä käsin kirjoitettua `<script>`-tagia että `<Analytics />`-komponenttia. Jos molemmat ovat sivulla,
+komponentti asettaa tagiin `data-auto="0"` ja lähettää sivunvaihdot itse, jotta samaa sivua ei lasketa kahdesti. Skripti voi silti
+ehtiä lähettää ensimmäisen sivun ilman reitin mallia, ja tunnistus edellyttää, että tagin `src` on täsmälleen `/_boggo/insights/script.js`.
+
+Skripti seuraa sivunvaihtoja History API:n kautta (`pushState`, `replaceState`, `popstate`). Hash-reititys (`/#/sivu`) ei näy
+sivunvaihtona, koska polku ei muutu: käytä reitittimen history-tilaa tai kutsu `pageview({ path })` itse.
+
 ## Mitä lähetetään
 
 `POST /_boggo/insights/view` (`text/plain`, JSON, ei evästeitä, `credentials: "omit"`):
@@ -37,12 +44,13 @@ tai ilman pakettia:
 |---|---|
 | `p` | polku ilman kyselyosaa ja ankkuria (enintään 200 merkkiä) |
 | `d` | reitin malli, esim. `/blog/:slug` tai `/docs/:osat*` (Next.js) |
-| `r` | viittaajan isäntänimi, vain ensimmäisellä sivulla eikä omaa sivustoa |
+| `r` | viittaajan isäntänimi, vain ensimmäisellä sivulla eikä omaa sivustoa (`www.`-alkuinen lasketaan omaksi) |
 | `us`, `um`, `uc` | `utm_source`, `utm_medium`, `utm_campaign` (enintään 100 merkkiä) |
 | `v` | skriptin versio |
 
-Tyhjät kentät jätetään pois. Ei aikaleimaa, näytön kokoa, kieltä, evästeitä eikä selaimen tallennustilaa. Selaimen Do Not Track ja
-Global Privacy Control estävät lähetyksen kokonaan. Kehityksessä (`NODE_ENV=development` tai localhost) tapahtumat vain konsoliin.
+Kyselyosa ja ankkuri poistetaan aina kentistä `p` ja `d`, myös kun ne annetaan `pageview()`lle. Tyhjät kentät jätetään pois.
+Ei aikaleimaa, näytön kokoa, kieltä, evästeitä eikä selaimen tallennustilaa. Selaimen Do Not Track ja Global Privacy Control estävät lähetyksen kokonaan. Kehityksessä (`NODE_ENV=development` tai localhost) tapahtumat vain konsoliin;
+`mode: "production"` (tai `data-mode="production"` tagissa) lähettää myös localhostissa.
 
 ## beforeSend
 
@@ -54,12 +62,18 @@ Ilman pakettia: `window.bi = window.bi || function () { (window.biq = window.biq
 
 ## Kehitys
 
-`npm test` kääntää `dist/script.js`:n (`src/core.js`, alle 1,5 kt, SHA-256 `dist/script.js.sha256`) ja ajaa testit ilman verkkoa.
-Ei riippuvuuksia; React ja Next.js ovat valinnaisia vertaisriippuvuuksia.
+`npm run build` kääntää `dist/script.js`:n (`src/core.js`, alle 1,5 kt, SHA-256 `dist/script.js.sha256`). `npm test` ajaa testit
+ilman verkkoa eikä käännä itse: se kaatuu, jos commitoitu `dist/` ei vastaa lähdettä, joten aja `npm run build` ja commitoi `dist/`
+aina kun muutat `src/core.js`:ää. CI tarkistaa saman (`npm run build && git diff --exit-code dist/`).
+
+Testit vaativat Node 22.15+ (`module.registerHooks`, ks. `.nvmrc`). Paketti itse toimii Node 18:sta alkaen. Ei riippuvuuksia;
+React ja Next.js ovat valinnaisia vertaisriippuvuuksia.
 
 ## English
 
 Cookieless page views for sites on Boggo Cloud. Same-origin script, no cookies or storage, honours Do Not Track and Global Privacy
-Control, logs to the console in development. `import { Analytics } from "@boggo/analytics/next"` and render `<Analytics />` in the root layout.
+Control, logs to the console in development. Query strings and fragments are always stripped. History API navigation only (no hash
+routing); use either the script tag or `<Analytics />`, not both. Tests need Node 22.15+.
+`import { Analytics } from "@boggo/analytics/next"` and render `<Analytics />` in the root layout.
 
 MIT © Boggo Oy

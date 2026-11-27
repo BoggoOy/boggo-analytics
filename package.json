@@ -37,7 +37,7 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node scripts/build.mjs && node --test \"test/*.test.mjs\""
+    "test": "node --test \"test/*.test.mjs\""
   },
   "peerDependencies": {
     "next": ">=13.4",

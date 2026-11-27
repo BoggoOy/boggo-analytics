@@ -33,15 +33,18 @@ export function browser({ url = "https://kauppa.boggo.app/", referrer = "", data
     String,
   };
   w.window = w;
+  // Skriptitagi, jonka skripti näkee document.currentScriptinä (testi voi lisätä sen myös document.scripts-listaan).
+  const tag = { src: "/_boggo/insights/script.js", dataset, getAttribute(n) { return this[n]; } };
   w.document = {
     referrer,
-    currentScript: { dataset },
+    currentScript: tag,
     head,
     scripts: [],
     createElement: (tag) => ({ tag, dataset: {}, getAttribute(n) { return this[n]; } }),
   };
   return {
     w,
+    tag,
     sent,
     logs,
     head,
