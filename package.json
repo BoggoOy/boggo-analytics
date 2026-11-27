@@ -1,6 +1,6 @@
 {
   "name": "@boggo/analytics",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Kävijämäärät Boggo Cloudin sivustolle ilman evästeitä / Cookieless analytics for sites on Boggo Cloud",
   "license": "MIT",

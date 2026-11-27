@@ -166,3 +166,12 @@ test("sama polku peräkkäin lähetetään kerran, vaikka reitin malli tulisi va
   b.w.bi("pageview", { p: "/blog/hei", d: "/blog/:slug" });
   assert.deepEqual(b.sent.map((s) => s.body), [{ p: "/blog/hei", v: version }]);
 });
+
+test("versio 0.1.1: otsake, v-kenttä ja paketin VERSION vastaavat package.jsonia", async () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+  const { VERSION } = await import("../lib/index.js");
+  assert.equal(pkg, "0.1.1");
+  assert.equal(VERSION, pkg);
+  assert.ok(script.startsWith(`/*! @boggo/analytics ${pkg} MIT */\n`));
+  assert.equal(run().sent[0].body.v, pkg);
+});

@@ -62,9 +62,15 @@ Ilman pakettia: `window.bi = window.bi || function () { (window.biq = window.biq
 
 ## Kehitys
 
-`npm run build` kääntää `dist/script.js`:n (`src/core.js`, alle 1,5 kt, SHA-256 `dist/script.js.sha256`). `npm test` ajaa testit
-ilman verkkoa eikä käännä itse: se kaatuu, jos commitoitu `dist/` ei vastaa lähdettä, joten aja `npm run build` ja commitoi `dist/`
-aina kun muutat `src/core.js`:ää. CI tarkistaa saman (`npm run build && git diff --exit-code dist/`).
+Versio 0.1.1. Muista järjestys: **`npm run build` ennen `npm test`**.
+
+`npm run build` kääntää `dist/script.js`:n (`src/core.js`, SHA-256 `dist/script.js.sha256`) ja ottaa version `package.json`:sta.
+`npm test` ajaa testit ilman verkkoa eikä käännä itse: se kaatuu, jos commitoitu `dist/` ei vastaa lähdettä, joten aja
+`npm run build` ja commitoi `dist/` aina kun muutat `src/core.js`:ää tai versiota. CI tarkistaa saman
+(`npm run build && git diff --exit-code dist/`).
+
+Koon raja: skriptin pitää olla alle 1 536 t sekä sellaisenaan että pakattuna, muuten käännös kaatuu. Nyt se on noin 1 500 t
+(gzip noin 970 t), joten varaa on vain muutama kymmenen tavua: jokainen lisäys `src/core.js`:ään pitää mitata.
 
 Testit vaativat Node 22.15+ (`module.registerHooks`, ks. `.nvmrc`). Paketti itse toimii Node 18:sta alkaen. Ei riippuvuuksia;
 React ja Next.js ovat valinnaisia vertaisriippuvuuksia.
